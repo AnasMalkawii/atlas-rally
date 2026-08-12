@@ -21,6 +21,20 @@
  *   SUPABASE_URL=...
  *   SUPABASE_SERVICE_ROLE_KEY=...
  *   MAPILLARY_TOKEN=MLY|...
+ *
+ * IMPORTANT - which Mapillary token
+ * ---------------------------------
+ * The developer dashboard shows two tokens per application, and they are not
+ * interchangeable:
+ *
+ *   Client Token  - may return `{"data":[]}` with HTTP 200 for every query,
+ *                   including places with obviously dense coverage. It looks
+ *                   like "no imagery anywhere" rather than an auth error.
+ *   Access Token  - the one that actually returns imagery.
+ *
+ * Use the **Access Token**. If this script reports "no imagery" for London,
+ * Paris and Tokyo alike, you are almost certainly using the wrong one - the
+ * preflight check below catches exactly that case.
  */
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -129,13 +143,21 @@ function distanceKm(a, b) {
  * radius before giving up.
  */
 async function findImage(seed) {
-  const radii = [seed.searchRadiusM, seed.searchRadiusM * 2, seed.searchRadiusM * 4];
+  // Search small first and grow only while empty.
+  //
+  // Mapillary rejects an over-large bounding box with HTTP 500 "Please reduce
+  // the amount of data you're asking for" - which means naively widening the
+  // search on failure makes things worse, not better. In a dense city a 300m
+  // box already returns plenty; the larger steps are for rural seeds.
+  const radii = [...new Set([300, 600, seed.searchRadiusM, seed.searchRadiusM * 2])]
+    .filter((r) => r > 0 && r <= 4000)
+    .sort((a, b) => a - b);
 
   for (const radius of radii) {
     const bbox = bboxAround(seed.lat, seed.lng, radius);
     const url =
       `${GRAPH}/images?fields=id,computed_geometry,geometry,is_pano,captured_at` +
-      `&bbox=${bbox.join(',')}&limit=100`;
+      `&bbox=${bbox.join(',')}&limit=50`;
 
     let response;
     try {
@@ -151,11 +173,15 @@ async function findImage(seed) {
       throw new Error(
         'Mapillary rejected the token (HTTP ' +
           response.status +
-          '). Check MAPILLARY_TOKEN is a Client Token with read access.',
+          '). MAPILLARY_TOKEN must be a token with read access to imagery.',
       );
     }
 
     if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      // Asking for too much: every larger radius will fail the same way, so
+      // stop growing rather than wasting three more round trips.
+      if (/reduce the amount of data/i.test(text)) break;
       console.warn(`    HTTP ${response.status} from Mapillary`);
       continue;
     }
@@ -191,6 +217,56 @@ async function findImage(seed) {
   }
 
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Preflight: prove the token can actually see imagery
+// ---------------------------------------------------------------------------
+// A Client Token returns HTTP 200 with an empty data array for every query, so
+// without this check a wrong token looks like "the whole world has no street
+// coverage" and takes fifteen minutes to say so.
+
+{
+  // Central Paris - if there is no imagery here, the token is the problem.
+  const probe =
+    `${GRAPH}/images?fields=id&bbox=2.3480,48.8546,2.3560,48.8600&limit=1`;
+
+  let ok = false;
+  try {
+    const response = await fetch(probe, {
+      headers: { Authorization: `OAuth ${MAPILLARY_TOKEN}` },
+    });
+    if (response.status === 401 || response.status === 403) {
+      console.error(`\nMapillary rejected the token (HTTP ${response.status}).\n`);
+      process.exit(1);
+    }
+    const body = await response.json().catch(() => ({}));
+    ok = Array.isArray(body?.data) && body.data.length > 0;
+  } catch (error) {
+    console.error(`\nCould not reach Mapillary: ${error.message}\n`);
+    process.exit(1);
+  }
+
+  if (!ok) {
+    console.error(`
+================================================================================
+  This token cannot see imagery
+================================================================================
+
+  A test query over central Paris returned no images. Paris has some of the
+  densest coverage on Mapillary, so this is a token problem, not a coverage one.
+
+  Your application at https://www.mapillary.com/dashboard/developers shows two
+  tokens. They are NOT interchangeable:
+
+    Client Token  -> returns an empty result for every query (HTTP 200)
+    Access Token  -> the one that works
+
+  Put the **Access Token** in .env.local as MAPILLARY_TOKEN and run again.
+================================================================================
+`);
+    process.exit(1);
+  }
 }
 
 // ---------------------------------------------------------------------------

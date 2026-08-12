@@ -238,8 +238,15 @@ Free, no credit card.
 
 1. Sign up at <https://www.mapillary.com>.
 2. Go to <https://www.mapillary.com/dashboard/developers>.
-3. **Register Application**. Name it `Atlas Rally`, give it **read** scope only.
-4. Copy the **Client Token**. It looks like `MLY|1234567890|abcdef...`.
+3. **Register Application**. Name it `Atlas Rally`, give it **read** scope.
+4. Copy the **Access Token**. It looks like `MLY|1234567890|abcdef...`.
+
+> ⚠️ **Use the Access Token, not the Client Token.** The dashboard shows both,
+> and they are not interchangeable. The Client Token answers every imagery
+> query with `{"data":[]}` and HTTP 200 — no error, no warning — which looks
+> exactly like "nowhere on Earth has street coverage". The seeding script now
+> runs a preflight query over central Paris and refuses to start on the wrong
+> token, but it is worth knowing which one you copied.
 
 Now resolve real imagery for the 170 curated locations. Create a file called
 `.env.local` in the project root (it is git-ignored):
@@ -309,8 +316,8 @@ Then expand **Environment variables (advanced)** and add three, for
 | Variable | Value |
 |---|---|
 | `VITE_SUPABASE_URL` | your Project URL |
-| `VITE_SUPABASE_ANON_KEY` | your anon key |
-| `VITE_MAPILLARY_TOKEN` | your Mapillary client token |
+| `VITE_SUPABASE_ANON_KEY` | your anon / publishable key |
+| `VITE_MAPILLARY_TOKEN` | your Mapillary **Access** Token |
 
 > These must be set **before the first build**. Vite bakes them into the bundle at
 > build time, so adding them afterwards requires a redeploy to take effect.
