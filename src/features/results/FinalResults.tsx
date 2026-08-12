@@ -42,6 +42,7 @@ export function FinalResults() {
   );
 
   const winner = standings[0];
+  const nobodyScored = standings.length > 0 && standings.every((t) => t.totalScore === 0);
 
   // Best individual guess across the whole match - a nice consolation for
   // someone whose team lost but who personally nailed one round.
@@ -81,7 +82,7 @@ export function FinalResults() {
 
   return (
     <main className="relative min-h-dvh overflow-hidden px-4 py-8 sm:px-6">
-      <Confetti />
+      {nobodyScored ? null : <Confetti />}
 
       <div className="relative mx-auto max-w-4xl">
         <Wordmark compact className="mb-8 justify-center" />
@@ -95,7 +96,19 @@ export function FinalResults() {
           <p className="mb-2 text-xs font-bold tracking-[0.32em] text-slate-500 uppercase">
             Final standings
           </p>
-          {winner ? (
+          {!winner ? (
+            <h1 className="font-display text-3xl font-bold text-white">No scores recorded</h1>
+          ) : nobodyScored ? (
+            // Everyone timed out, or the whole room disconnected. Declaring a
+            // winner on zero points - let alone handing out a gold medal - reads
+            // as a bug rather than a result.
+            <>
+              <h1 className="font-display text-3xl font-bold text-white sm:text-4xl">
+                Nobody found the world
+              </h1>
+              <p className="mt-2 text-slate-400">No guesses landed this match.</p>
+            </>
+          ) : (
             <>
               <h1 className="font-display text-4xl font-extrabold sm:text-5xl">
                 <span style={{ color: winner.color }}>{winner.teamName}</span>
@@ -108,15 +121,15 @@ export function FinalResults() {
                 points
               </p>
             </>
-          ) : (
-            <h1 className="font-display text-3xl font-bold text-white">No scores recorded</h1>
           )}
         </motion.div>
 
         {/* --- Podium ---------------------------------------------------------- */}
         <ul className="mb-6 space-y-2.5">
           {standings.map((team, index) => {
-            const medal = medalFor(team.rank);
+            // A medal has to be earned. Tied-on-zero teams all share rank 1,
+            // which would otherwise hand every one of them a gold.
+            const medal = team.totalScore > 0 ? medalFor(team.rank) : null;
 
             return (
               <motion.li
@@ -127,11 +140,11 @@ export function FinalResults() {
                 transition={{ delay: 0.25 + index * 0.11, type: 'spring', damping: 20 }}
               >
                 <Card
-                  strong={team.rank === 1}
+                  strong={team.rank === 1 && !nobodyScored}
                   padded={false}
                   className={cn(
                     'p-4 transition-shadow',
-                    team.rank === 1 && 'ring-1 ring-signal-400/45',
+                    team.rank === 1 && !nobodyScored && 'ring-1 ring-signal-400/45',
                   )}
                 >
                   <div className="flex items-center gap-3">

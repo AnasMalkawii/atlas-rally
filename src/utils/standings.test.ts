@@ -149,6 +149,21 @@ describe('computeStandings', () => {
     expect(standings).toHaveLength(3);
     expect(standings.every((s) => s.totalScore === 0)).toBe(true);
   });
+
+  it('ties every team at rank 1 when nobody scored', () => {
+    // Degenerate but reachable: everyone times out, or the room disconnects.
+    // Tie ranking is correct here, which is exactly why the final screen must
+    // not turn "rank 1" into a gold medal for all of them - see FinalResults.
+    const standings = computeStandings(TEAMS, [
+      row('r1', 'a', 0, 1, null),
+      row('r1', 'b', 0, 1, null),
+      row('r1', 'c', 0, 1, null),
+    ]);
+
+    expect(standings.every((s) => s.rank === 1)).toBe(true);
+    expect(standings.every((s) => s.totalScore === 0)).toBe(true);
+    expect(standings.every((s) => s.roundsWon === 0)).toBe(true);
+  });
 });
 
 describe('presentation helpers', () => {
