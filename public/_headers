@@ -1,0 +1,22 @@
+# Cloudflare Pages response headers.
+
+/*
+  # Defence in depth. The app has no user-generated HTML, but a strict set of
+  # headers costs nothing and closes off whole classes of attack.
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
+
+# Vite fingerprints these filenames, so they can be cached forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Flags change only when the country dataset does, and are content-stable.
+/flags/*
+  Cache-Control: public, max-age=604800
+
+# Never cache the entry point, or players get a stale bundle after a deploy
+# and start disagreeing with each other about the rules mid-match.
+/index.html
+  Cache-Control: no-cache

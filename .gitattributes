@@ -1,0 +1,13 @@
+# Normalise line endings in the repository so a Windows checkout and a Linux
+# CI build (Cloudflare Pages) produce byte-identical files.
+* text=auto eol=lf
+
+# Never touch binaries.
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+
+# Shell scripts must keep LF or bash refuses to run them.
+*.sh text eol=lf
