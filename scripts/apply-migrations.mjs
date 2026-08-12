@@ -3,9 +3,9 @@
  *
  *   npm run db:push
  *
- * This is a convenience alternative to pasting five files into the Supabase SQL
- * Editor by hand. It uses the `psql` inside a throwaway Docker container, so
- * nothing needs installing.
+ * A convenience alternative to pasting the files into the Supabase SQL Editor
+ * by hand. Uses the `pg` driver directly, so it needs nothing installed beyond
+ * this project's dependencies.
  *
  * It reads DATABASE_URL from `.env.local`, which is git-ignored. Put the value
  * there yourself - it contains your database password, so it should never be
@@ -13,25 +13,30 @@
  *
  * Where to find it:
  *   Supabase dashboard -> Project Settings -> Database -> Connection string
- *   -> URI tab.  Use the **Session pooler** string if one is offered; the
- *   direct connection is IPv6-only on the free tier and many home networks
- *   cannot reach it.
+ *   -> URI tab. Use the **Session pooler** string; the direct connection is
+ *   IPv6-only on the free plan and many home networks cannot reach it.
  *
  *   .env.local:
  *     DATABASE_URL=postgresql://postgres.xxxx:YOUR-PASSWORD@aws-0-eu-central-1.pooler.supabase.com:5432/postgres
  *
  * If this fails for any reason, the SQL Editor route always works and is
  * documented in README.md step 4. Nothing here is required.
+ *
+ * Flags:
+ *   --only 0007        apply just the migrations whose name contains "0007"
+ *   --dry-run          list what would run, and connect, but change nothing
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 
+// ---------------------------------------------------------------------------
+// Config
 // ---------------------------------------------------------------------------
 
 function loadEnvFile(name) {
@@ -79,73 +84,62 @@ SQL Editor instead - see README.md step 4.
   process.exit(1);
 }
 
-// Supabase requires TLS. Add it if the copied URL did not include it.
-const url = DATABASE_URL.includes('sslmode=')
-  ? DATABASE_URL
-  : DATABASE_URL + (DATABASE_URL.includes('?') ? '&' : '?') + 'sslmode=require';
+const args = process.argv.slice(2);
+const dryRun = args.includes('--dry-run');
+const onlyIndex = args.indexOf('--only');
+const only = onlyIndex !== -1 ? args[onlyIndex + 1] : null;
 
 // ---------------------------------------------------------------------------
+// Discover migrations
+// ---------------------------------------------------------------------------
 
-const MIGRATIONS = [
-  '0001_schema.sql',
-  '0002_seed.sql',
-  '0003_functions.sql',
-  '0004_match.sql',
-  '0005_security.sql',
-];
+const migrationsDir = resolve(root, 'supabase/migrations');
 
-for (const file of MIGRATIONS) {
-  if (!existsSync(resolve(root, 'supabase/migrations', file))) {
-    console.error(`Missing migration: supabase/migrations/${file}`);
-    console.error('Run `npm run gen:seed` if 0002_seed.sql is the missing one.');
-    process.exit(1);
-  }
-}
+// Ordered by filename, which is why they are numbered. Each depends on the
+// ones before it, so order is not cosmetic.
+let migrations = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith('.sql'))
+  .sort();
 
-function docker(args, options = {}) {
-  return execFileSync('docker', args, {
-    encoding: 'utf8',
-    stdio: options.capture ? 'pipe' : 'inherit',
-    ...options,
-  });
-}
+if (only) migrations = migrations.filter((f) => f.includes(only));
 
-try {
-  execFileSync('docker', ['--version'], { stdio: 'ignore' });
-} catch {
-  console.error(`
-Docker is not available, and this script uses the psql inside a container so
-that nothing has to be installed.
-
-Use the Supabase SQL Editor instead - README.md step 4. It takes about two
-minutes and needs no tooling at all.
-`);
+if (migrations.length === 0) {
+  console.error(
+    only
+      ? `No migrations matched "${only}".`
+      : 'No migrations found. Run `npm run gen:seed` if 0002_seed.sql is missing.',
+  );
   process.exit(1);
 }
 
-console.log('\nApplying migrations to your Supabase database...\n');
+console.log(`\nApplying ${migrations.length} migration(s):\n`);
 
-// Mount the migrations read-only. The connection string is passed as an
-// argument to the container, never written to disk or logged.
-const mount = `${resolve(root, 'supabase/migrations')}:/migrations:ro`;
+// ---------------------------------------------------------------------------
+// Run
+// ---------------------------------------------------------------------------
 
-// Fail fast with a clear message if we cannot reach the database at all.
+const client = new pg.Client({
+  connectionString: DATABASE_URL,
+  // Supabase terminates TLS at the pooler with a publicly-trusted certificate,
+  // but some corporate trust stores lack the intermediate. Verification is
+  // relaxed rather than failing a one-off admin task on a proxy's CA bundle.
+  ssl: { rejectUnauthorized: false },
+  // DDL on a cold instance can be slow; the default would give up too early.
+  statement_timeout: 120_000,
+  connectionTimeoutMillis: 30_000,
+});
+
 try {
-  docker(
-    [
-      'run', '--rm', '-i',
-      'postgres:15-alpine',
-      'psql', url, '-v', 'ON_ERROR_STOP=1', '-t', '-c', 'select 1',
-    ],
-    { capture: true },
-  );
-} catch {
+  await client.connect();
+} catch (error) {
   console.error(`
 Could not connect to the database.
 
+  ${error.message}
+
 Common causes:
   - the password in DATABASE_URL is wrong, or contains characters that need
-    URL-encoding (a literal @ must be written %40, : must be %3A)
+    URL-encoding (@ must be written %40, & must be %26, : must be %3A)
   - you used the direct connection string instead of the Session pooler one.
     The direct host is IPv6-only on the free plan.
   - the project is still provisioning, or is paused after 7 days idle
@@ -156,40 +150,46 @@ The Supabase SQL Editor route always works - see README.md step 4.
 }
 
 let applied = 0;
-for (const file of MIGRATIONS) {
-  process.stdout.write(`  ${file.padEnd(22)}`);
-  try {
-    docker(
-      [
-        'run', '--rm',
-        '-v', mount,
-        'postgres:15-alpine',
-        'psql', url, '-v', 'ON_ERROR_STOP=1', '-q', '-f', `/migrations/${file}`,
-      ],
-      { capture: true },
-    );
-    console.log('ok');
-    applied += 1;
-  } catch (error) {
-    console.log('FAILED\n');
-    // psql writes the useful detail to stderr.
-    const detail = error.stderr?.toString().trim();
-    if (detail) console.error(detail.split('\n').slice(0, 12).join('\n'));
-    console.error(`
+try {
+  for (const file of migrations) {
+    process.stdout.write(`  ${file.padEnd(28)}`);
+
+    if (dryRun) {
+      console.log('(dry run)');
+      continue;
+    }
+
+    const sql = readFileSync(resolve(migrationsDir, file), 'utf8');
+    try {
+      await client.query(sql);
+      console.log('ok');
+      applied += 1;
+    } catch (error) {
+      console.log('FAILED\n');
+      console.error(`  ${error.message}`);
+      if (error.position) console.error(`  at character ${error.position}`);
+      console.error(`
 Stopped at ${file}. Migrations are ordered and each depends on the ones before
 it, so nothing after this point ran.
 
 Re-running from the start is safe - the migrations are written to be idempotent.
 `);
-    process.exit(1);
+      process.exitCode = 1;
+      break;
+    }
   }
+} finally {
+  await client.end();
 }
 
+if (process.exitCode === 1) process.exit(1);
+
 console.log(`
-${applied}/${MIGRATIONS.length} migrations applied.
+${applied}/${migrations.length} migrations applied.
 
 Next:
   1. Supabase dashboard -> Authentication -> Sign In / Providers
      Turn ON "Anonymous sign-ins". Nothing works without this.
-  2. npm run seed:mapillary      (optional - enables Stage 2)
+  2. npm run verify:live         (proves the whole backend end to end)
+  3. npm run seed:mapillary      (only if you skipped 0007_resolved_imagery)
 `);

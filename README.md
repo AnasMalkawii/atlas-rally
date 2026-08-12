@@ -150,10 +150,11 @@ git push -u origin main
 
 ### 4. Run the database migrations
 
-**Fast path (optional).** If you have Docker running, you can skip the copy-paste
-entirely. Copy `.env.local.example` to `.env.local`, put your database connection
-string in it (Supabase → **Project Settings → Database → Connection string → URI**,
-preferring the **Session pooler** one), then:
+**Fast path (optional).** You can skip the copy-paste entirely. Copy
+`.env.local.example` to `.env.local`, put your database connection string in it
+(Supabase → **Project Settings → Database → Connection string → URI**,
+preferring the **Session pooler** one — the direct host is IPv6-only on the
+free plan), then:
 
 ```bash
 npm run db:push
