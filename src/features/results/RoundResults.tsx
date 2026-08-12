@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { ResultsMap, type ResultMarker } from '@/components/map/ResultsMap';
 import { Flag } from '@/components/game/Flag';
 import { useCountdown } from '@/hooks/useCountdown';
+import { useSoundOnce } from '@/hooks/useSound';
 import { useGameStore, selectDisplayRound, selectIsHost } from '@/store/gameStore';
 import * as api from '@/services/gameService';
 import { computeStandings } from '@/utils/standings';
@@ -75,6 +76,10 @@ export function RoundResults() {
       })
       .filter((m): m is ResultMarker => m !== null);
   }, [round, roundScores, state.teams, state.guesses]);
+
+  // Fires as the answer lands, once per round rather than on every re-render
+  // (this screen re-renders on every countdown tick).
+  useSoundOnce(round?.status === 'resolved', 'reveal');
 
   if (!match || !round) return null;
 

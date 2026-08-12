@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Badge, Button } from '@/components/ui';
+import { SoundToggle } from '@/components/ui/SoundToggle';
 import { Wordmark } from '@/components/game/Wordmark';
 import { useGameStore } from '@/store/gameStore';
 import { cn } from '@/lib/cn';
@@ -77,6 +78,8 @@ export function RoomHeader() {
         <Button variant="secondary" size="sm" onClick={share}>
           {copied === 'link' ? 'Link copied' : 'Share'}
         </Button>
+
+        <SoundToggle />
       </div>
     </header>
   );

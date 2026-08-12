@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 
 import { Badge, Button, Card } from '@/components/ui';
 import { Wordmark } from '@/components/game/Wordmark';
+import { useSoundOnce } from '@/hooks/useSound';
 import { useGameStore, selectIsHost } from '@/store/gameStore';
 import * as api from '@/services/gameService';
 import { computeStandings, medalFor, ordinal } from '@/utils/standings';
@@ -43,6 +44,9 @@ export function FinalResults() {
 
   const winner = standings[0];
   const nobodyScored = standings.length > 0 && standings.every((t) => t.totalScore === 0);
+
+  // A fanfare over "nobody scored" would be mocking. Same rule as the confetti.
+  useSoundOnce(standings.length > 0 && !nobodyScored, 'victory');
 
   // Best individual guess across the whole match - a nice consolation for
   // someone whose team lost but who personally nailed one round.

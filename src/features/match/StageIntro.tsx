@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 
 import { Button } from '@/components/ui';
 import { useCountdown } from '@/hooks/useCountdown';
+import { useSoundOnce } from '@/hooks/useSound';
 import { useGameStore, selectIsHost } from '@/store/gameStore';
 import * as api from '@/services/gameService';
 
@@ -17,6 +18,8 @@ export function StageIntro() {
   const state = useGameStore();
   const isHost = selectIsHost(state);
   const countdown = useCountdown(match?.phaseEndsAt ?? null, match?.phaseStartedAt ?? null);
+
+  useSoundOnce(Boolean(match), 'start');
 
   if (!match) return null;
 

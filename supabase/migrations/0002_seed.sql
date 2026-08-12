@@ -5,7 +5,7 @@
 -- Source: src/data/countries.ts and src/data/streetLocations.ts
 -- Regenerate with: npm run gen:seed
 --
--- Countries: 185
+-- Countries: 184
 -- Street location seeds: 170
 --   Africa           21
 --   Asia             29
@@ -63,7 +63,6 @@ insert into public.countries (code, name, lat, lng, region, difficulty) values
   ('mt', 'Malta', 35.9, 14.4, 'Europe', 2),
   ('cy', 'Cyprus', 35.1, 33.3, 'Europe', 2),
   ('ad', 'Andorra', 42.5, 1.6, 'Europe', 3),
-  ('mc', 'Monaco', 43.7, 7.4, 'Europe', 3),
   ('sm', 'San Marino', 43.9, 12.5, 'Europe', 3),
   ('li', 'Liechtenstein', 47.2, 9.6, 'Europe', 3),
   ('va', 'Vatican City', 41.9, 12.5, 'Europe', 3),

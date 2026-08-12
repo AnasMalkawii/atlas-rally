@@ -65,6 +65,10 @@ export function GuessControls({
               onClick={guessing.lock}
               disabled={!guessing.pin || !guessing.canPlace}
               loading={guessing.submitting}
+              // `lock` plays its own two-note confirmation once the server
+              // actually accepts the guess - a click here as well would fire
+              // twice, and would celebrate before anything was committed.
+              sound={null}
               className="shadow-2xl"
             >
               {guessing.pin ? 'Lock guess' : 'Tap the map to place your pin'}

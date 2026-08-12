@@ -82,7 +82,12 @@ export const COUNTRIES: readonly Country[] = [
   { code: 'mt', name: 'Malta', lat: 35.9, lng: 14.4, region: 'Europe', difficulty: 2 },
   { code: 'cy', name: 'Cyprus', lat: 35.1, lng: 33.3, region: 'Europe', difficulty: 2 },
   { code: 'ad', name: 'Andorra', lat: 42.5, lng: 1.6, region: 'Europe', difficulty: 3 },
-  { code: 'mc', name: 'Monaco', lat: 43.7, lng: 7.4, region: 'Europe', difficulty: 3 },
+  // Monaco is deliberately excluded. Its flag is a red-over-white bicolour
+  // that renders identically to Indonesia's at any size the game displays -
+  // the only differences are a hair of red hue and an aspect ratio we
+  // normalise away. The two are ~11,000km apart, so the round becomes a coin
+  // flip that costs a team the match. Re-add it here (and flip is_active in
+  // 0006_data_fixes.sql) if you would rather keep the country and accept that.
   { code: 'sm', name: 'San Marino', lat: 43.9, lng: 12.5, region: 'Europe', difficulty: 3 },
   { code: 'li', name: 'Liechtenstein', lat: 47.2, lng: 9.6, region: 'Europe', difficulty: 3 },
   { code: 'va', name: 'Vatican City', lat: 41.9, lng: 12.5, region: 'Europe', difficulty: 3 },

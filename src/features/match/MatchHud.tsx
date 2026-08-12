@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui';
 import { TimerRing } from '@/components/game/TimerRing';
 import { useCountdown } from '@/hooks/useCountdown';
+import { useCountdownTicks } from '@/hooks/useSound';
 import { useGameStore, selectLockProgress } from '@/store/gameStore';
 import { PHASE_DEFINITIONS } from '@/engine/stateMachine';
 import { cn } from '@/lib/cn';
@@ -17,6 +18,14 @@ export function MatchHud({ className }: { className?: string }) {
   const state = useGameStore();
   const countdown = useCountdown(match?.phaseEndsAt ?? null, match?.phaseStartedAt ?? null);
   const progress = selectLockProgress(state);
+
+  // Audible final countdown, but only while something is actually at stake -
+  // ticking through a results screen would be nagging rather than tense.
+  const phaseIsPlayable =
+    match?.phase === 'STAGE_1_PLAYING' ||
+    match?.phase === 'STAGE_2_EXPLORING' ||
+    match?.phase === 'STAGE_2_GUESSING';
+  useCountdownTicks(phaseIsPlayable ? countdown.seconds : null);
 
   if (!match) return null;
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { Badge, Card, Divider, Input, SectionTitle } from '@/components/ui';
+import { useSound } from '@/hooks/useSound';
 import { useGameStore } from '@/store/gameStore';
 import * as api from '@/services/gameService';
 import { GameError } from '@/services/gameService';
@@ -225,7 +226,70 @@ export function MatchSettings({ isHost }: { isHost: boolean }) {
           />
         </Setting>
       </fieldset>
+
+      <Divider className="my-5" />
+
+      {/* Outside the fieldset on purpose: sound is a per-device preference, so
+          every player controls their own regardless of who is host. */}
+      <SoundSettings />
     </Card>
+  );
+}
+
+/** Per-device audio preferences. Stored locally, never synced to the room. */
+function SoundSettings() {
+  const { enabled, volume, toggle, setVolume, play } = useSound();
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <span className="text-sm font-medium text-slate-300">Sound effects</span>
+          <p className="text-xs text-slate-500">Just for you - not the whole room</p>
+        </div>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label="Sound effects"
+          onClick={toggle}
+          className={cn(
+            'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+            enabled ? 'bg-beacon-400' : 'bg-white/12',
+          )}
+        >
+          <span
+            className={cn(
+              'absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform',
+              enabled ? 'translate-x-[22px]' : 'translate-x-0.5',
+            )}
+          />
+        </button>
+      </div>
+
+      {enabled ? (
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-slate-500">Volume</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(volume * 100)}
+            aria-label="Sound effect volume"
+            onChange={(e) => setVolume(Number(e.target.value) / 100)}
+            // Preview on release rather than on every drag step, which would
+            // machine-gun the click sound while sliding.
+            onPointerUp={() => play('lock')}
+            onKeyUp={() => play('lock')}
+            className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/12 accent-beacon-400"
+          />
+          <span className="numeric w-8 text-right text-xs text-slate-400">
+            {Math.round(volume * 100)}
+          </span>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -20,6 +20,7 @@ import { GameError } from '@/services/gameService';
 import { useGameStore, selectLocalGuess, selectLocalPlayer } from '@/store/gameStore';
 import { canSubmitGuess, explainRejection, type GuessVerdict } from '@/engine/guessRules';
 import { serverNow } from '@/lib/clock';
+import { playSound } from '@/lib/sound';
 import type { LatLng } from '@/utils/geo';
 
 const PERSIST_DEBOUNCE_MS = 450;
@@ -140,6 +141,8 @@ export function useGuessing(): Guessing {
       if (!roundId || !canPlace) return;
 
       setError(null);
+      // Only on the first drop, not on every drag frame while adjusting.
+      if (!latestPinRef.current) playSound('place');
       setPendingGuess({ ...point, locked: false });
       latestPinRef.current = point;
 
@@ -162,7 +165,10 @@ export function useGuessing(): Guessing {
 
     if (!verdict.allowed) {
       // Locked is the expected end state, not an error worth shouting about.
-      if (verdict.reason !== 'already_locked') setError(explainRejection(verdict.reason));
+      if (verdict.reason !== 'already_locked') {
+        setError(explainRejection(verdict.reason));
+        playSound('error');
+      }
       return;
     }
 
@@ -178,8 +184,10 @@ export function useGuessing(): Guessing {
     try {
       await api.submitGuess(roundId, pendingGuess.lat, pendingGuess.lng, true);
       setPendingGuess({ ...pendingGuess, locked: true });
+      playSound('lock');
     } catch (err) {
       setError(err instanceof GameError ? err.message : 'Could not lock your guess.');
+      playSound('error');
     } finally {
       setSubmitting(false);
     }

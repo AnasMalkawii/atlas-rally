@@ -1,5 +1,6 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { playSound, type SoundName } from '@/lib/sound';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type Size = 'sm' | 'md' | 'lg' | 'xl';
@@ -10,6 +11,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   fullWidth?: boolean;
   leftIcon?: ReactNode;
+  /**
+   * Which sound this button makes. Defaults to the generic UI click.
+   * Pass `null` for buttons whose own handler plays something better - the
+   * Lock button, for instance, plays its own two-note confirmation.
+   */
+  sound?: SoundName | null;
 }
 
 const VARIANTS: Record<Variant, string> = {
@@ -48,9 +55,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     loading = false,
     fullWidth = false,
     leftIcon,
+    sound = 'click',
     className,
     children,
     disabled,
+    onClick,
     ...props
   },
   ref,
@@ -58,6 +67,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <button
       ref={ref}
+      onClick={(event) => {
+        // Sound first, so the feedback is immediate even if the handler awaits
+        // a network round trip.
+        if (sound) playSound(sound);
+        onClick?.(event);
+      }}
       // aria-busy rather than swapping the label: screen readers announce the
       // state change without the accessible name flickering.
       aria-busy={loading || undefined}
