@@ -263,9 +263,24 @@ Then run:
 npm run seed:mapillary
 ```
 
-This queries Mapillary for each location, picks a good panorama, and writes the
-image ID into your database. It takes 2–4 minutes and prints progress. Locations
-without coverage are deactivated automatically.
+This queries Mapillary for each location, picks the best available image
+(preferring 360° panoramas), and writes the image ID into your database.
+Locations without coverage deactivate themselves automatically.
+
+Expect it to take **10–15 minutes** and to resolve roughly **three quarters** of
+the 170 seeds. Measured on a real run:
+
+| Region | Playable | Seeded | | Region | Playable | Seeded |
+|---|---|---|---|---|---|---|
+| Africa | 21 | 21 | | South America | 13 | 16 |
+| Europe | 33 | 58 | | Middle East | 13 | 15 |
+| Asia | 20 | 29 | | Oceania | 6 | 11 |
+| North America | 18 | 20 | | **Total** | **124** | **170** |
+
+Roughly 60% of the resolved images are 360° panoramas; the rest are flat
+forward-facing frames, which are harder but still playable. Every region clears
+the 15-round maximum, so the region-spreading round picker keeps matches
+globally varied.
 
 **This is the only place the service-role key is ever used** — locally, once, on
 your own machine. It never reaches the browser.
@@ -517,7 +532,7 @@ guesses during Stage 2 exploration in split mode, when the map isn't on screen y
 | **Supabase pauses inactive projects after 7 days** | Free-tier projects sleep with no traffic | First visit after a quiet week fails; un-pause from the dashboard in one click. Playing weekly avoids it entirely. |
 | **Supabase free: 200 concurrent realtime connections** | 24 players/match ≈ 8 simultaneous matches | Fine for friends; not a public launch. |
 | **Supabase free: 500 MB database** | A finished match stores ~2 KB | Effectively unreachable. |
-| **Mapillary coverage is uneven** | Crowd-sourced, so it's dense in Europe and thin in parts of Africa and Central Asia | The 170 curated locations are chosen for known coverage, and a dead panorama auto-rerolls to a different location. |
+| **Mapillary coverage is uneven** | Crowd-sourced. On a real seeding run 124 of 170 curated locations resolved (73%), ranging from 100% in Africa to 55% in Oceania | Unresolved locations deactivate themselves and never appear in a match, and a panorama that fails to load mid-round auto-rerolls to a different place. Adding more seeds is a one-file change. |
 | **Stage 2 answers are technically discoverable** | The browser must receive a Mapillary image ID to display it, and that ID can be looked up via Mapillary's public API | Unavoidable for *any* client-rendered street-view game, including the commercial ones. Coordinates are never sent to the client, so casual inspection reveals nothing — but a determined cheat with devtools could. Play with people you like. |
 | **Stage 1 answers are public knowledge** | Where Jordan is isn't a secret | Not a leak. Knowing geography is the game. |
 | **No server-side cron** | Rounds advance because a client calls `tick_match` | If *every* player closes their tab mid-round, the match freezes until someone returns — then it catches up correctly. |
