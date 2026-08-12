@@ -22,7 +22,8 @@
     "db:push": "node scripts/apply-migrations.mjs",
     "gen:seed": "node --experimental-strip-types scripts/generate-seed.mjs",
     "seed:mapillary": "node --experimental-strip-types scripts/seed-mapillary.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run test"
+    "verify": "npm run typecheck && npm run lint && npm run test",
+    "verify:live": "node scripts/verify-live.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.47.10",
